@@ -1908,6 +1908,109 @@ body.cf-resizing-y * {
   transform: rotate(180deg);
 }
 
+/* 消息底部操作栏（复制纯文本 / 复制 Markdown，及用户折叠气泡的展开/收起按钮）：
+   平时弱化融入画面，悬停整条消息或聚焦按钮时清晰显现；user-select:none 避免拖选正文时连带选中按钮文字。 */
+.cf-msg__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: 6px;
+  user-select: none;
+}
+.cf-msg.is-user .cf-msg__foot {
+  justify-content: flex-end;
+}
+.cf-msg__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 6px;
+  user-select: none;
+  opacity: 0.72;
+  transition: opacity 0.14s ease;
+}
+.cf-msg__foot .cf-msg__actions {
+  margin-top: 0;
+}
+.cf-msg__foot .cf-msg__more {
+  margin: 0;
+}
+.cf-msg:hover .cf-msg__actions,
+.cf-msg__actions:focus-within,
+.cf-msg__actions.is-copied {
+  opacity: 1;
+}
+.cf-msg__actions.is-right {
+  justify-content: flex-end;
+}
+.cf-msg__act {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-subtle);
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+.cf-msg__act:hover {
+  color: var(--fg);
+  background: var(--bg-hover);
+}
+.cf-msg__act:active {
+  background: var(--bg-active);
+}
+.cf-msg__act.is-copied {
+  color: var(--success);
+}
+.cf-msg__act svg {
+  flex: none;
+}
+/* 悬停 / 键盘聚焦时在按钮上方即时弹出提示，避免在列表底部被滚动区裁剪；
+   左侧消息左对齐、右侧用户消息右对齐，防止贴边溢出。 */
+.cf-msg__act::after {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
+  color: var(--fg);
+  font-size: 11.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(2px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+}
+.cf-msg__actions.is-right .cf-msg__act::after {
+  left: auto;
+  right: 0;
+}
+.cf-msg__act:hover::after,
+.cf-msg__act:focus-visible::after {
+  opacity: 1;
+  transform: translateY(0);
+}
+.cf-msgs__inner.is-selecting .cf-msg__actions,
+.cf-msgs__inner.is-selecting .cf-msg__foot:not(:has(.cf-msg__more)) {
+  display: none;
+}
+
 /* 用户消息：右侧气泡 */
 .cf-msg.is-user {
   grid-template-columns: minmax(0, 1fr) 32px;
@@ -1915,11 +2018,15 @@ body.cf-resizing-y * {
 .cf-msg.is-user .cf-msg__body {
   justify-self: end;
   max-width: 80%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
 }
 .cf-msg.is-user .cf-msg__head {
   justify-content: flex-end;
 }
 .cf-msg.is-user .cf-msg__text {
+  max-width: 100%;
   background: var(--chat-user-bubble);
   padding: 10px 14px;
   border-radius: var(--radius-lg);
