@@ -1365,6 +1365,9 @@ const zhCN: MessageTree = {
     assistant: '助手',
     msgExpand: '展开',
     msgCollapse: '收起',
+    msgCopyPlain: '复制纯文本',
+    msgCopyMarkdown: '复制 Markdown',
+    msgCopied: '已复制',
     attach: '附加文件',
     send: '发送',
     // 回合进行中插入当前轮：发送键提示、占位提示与待送达胶囊
@@ -2923,6 +2926,9 @@ const en: MessageTree = {
     assistant: 'Assistant',
     msgExpand: 'Show more',
     msgCollapse: 'Show less',
+    msgCopyPlain: 'Copy plain text',
+    msgCopyMarkdown: 'Copy Markdown',
+    msgCopied: 'Copied',
     attach: 'Attach file',
     send: 'Send',
     insert: {

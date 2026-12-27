@@ -26,6 +26,7 @@ import {
 } from '../features/chat/blocks'
 import { fill, Avatar } from './shell-common'
 import { TaskSpeakerFace, HandoffNotice } from './TaskBar'
+import { MessageCopyActions } from './MessageCopyActions'
 
 /** 用户消息文本默认最多显示的行数，超出即折叠。 */
 const USER_TEXT_LINES = 3
@@ -178,7 +179,13 @@ export function quotePlain(quote: string, full = false): string {
  * 有引用（右键「引用」带进来的 `> ` 段）时按引用切段：引用单独成块（竖线 + 弱化字色，折叠到
  * {@link USER_QUOTE_LINES} 行），正文各段照常折叠；任一段超出都给展开按钮，一起展开。
  */
-function UserText({ text }: { text: string }): React.JSX.Element {
+function UserText({
+  text,
+  actions
+}: {
+  text: string
+  actions?: React.ReactNode
+}): React.JSX.Element {
   const { t } = useI18n()
   const refs = useRef<(HTMLDivElement | null)[]>([])
   const [expanded, setExpanded] = useState(false)
@@ -216,19 +223,24 @@ function UserText({ text }: { text: string }): React.JSX.Element {
           </div>
         ))}
       </div>
-      {overflow && (
-        <button
-          type="button"
-          className="cf-msg__more"
-          onClick={(e) => {
-            // 选择态下整轮卡片本身可点选，展开/收起不应连带勾选。
-            e.stopPropagation()
-            setExpanded((v) => !v)
-          }}
-        >
-          {t(expanded ? 'cf.msgCollapse' : 'cf.msgExpand')}
-          <ChevronDown size={12} className={expanded ? 'is-up' : undefined} />
-        </button>
+      {(overflow || actions) && (
+        <div className="cf-msg__foot">
+          {overflow && (
+            <button
+              type="button"
+              className="cf-msg__more"
+              onClick={(e) => {
+                // 选择态下整轮卡片本身可点选，展开/收起不应连带勾选。
+                e.stopPropagation()
+                setExpanded((v) => !v)
+              }}
+            >
+              {t(expanded ? 'cf.msgCollapse' : 'cf.msgExpand')}
+              <ChevronDown size={12} className={expanded ? 'is-up' : undefined} />
+            </button>
+          )}
+          {actions}
+        </div>
       )}
     </>
   )
@@ -412,6 +424,7 @@ export const ConvMessage = memo(function ConvMessage({
   if (msg.role === 'user' && msg.task) {
     const task = msg.task
     const from = taskOwner?.name ?? task.owner
+    const taskMarkdown = [task.quote, task.note].filter((s) => s && s.trim()).join('\n\n')
     return (
       <div className="cf-msg is-task" data-turn={dataTurn}>
         <Avatar persona={taskOwner} size={32} />
@@ -449,6 +462,7 @@ export const ConvMessage = memo(function ConvMessage({
               )}
             </div>
           )}
+          {taskMarkdown && <MessageCopyActions markdown={taskMarkdown} />}
         </div>
       </div>
     )
@@ -479,7 +493,12 @@ export const ConvMessage = memo(function ConvMessage({
               }))}
             />
           )}
-          {text && <UserText text={text} />}
+          {text && (
+            <UserText
+              text={text}
+              actions={text.trim() ? <MessageCopyActions markdown={text} align="right" /> : undefined}
+            />
+          )}
         </div>
         <Avatar user size={32} />
       </div>
@@ -531,6 +550,13 @@ export const ConvMessage = memo(function ConvMessage({
     ) : undefined
   // 有工作过程时，角色名与折叠条同一行（「Deva › 已处理 … · N 步」）；没有时单独一行。
   const name = <span className="cf-msg__name">{taskSpeaker ?? owner?.name ?? t('cf.assistant')}</span>
+  // 助手回复的可复制正文：只取展示在外面的正文块（不含收进「工作过程」里的思考与中间旁白）。
+  const replyBlocks = split ? split.visible : msg.blocks
+  const replyParts = replyBlocks
+    .filter((b): b is Extract<ChatBlock, { kind: 'text' }> => b.kind === 'text' && b.text.trim().length > 0)
+    .map((b) => b.text)
+  if (report?.headline) replyParts.unshift(report.headline)
+  const replyMarkdown = replyParts.join('\n\n')
   return (
     <div className="cf-msg" data-turn={dataTurn}>
       {taskSpeaker ? <TaskSpeakerFace persona={taskPersona} size={32} /> : <Avatar persona={owner} size={32} />}
@@ -572,6 +598,7 @@ export const ConvMessage = memo(function ConvMessage({
           {!active && <DeliveryCards blocks={msg.blocks} />}
           {footer}
         </div>
+        {!active && replyMarkdown && <MessageCopyActions markdown={replyMarkdown} />}
       </div>
     </div>
   )
