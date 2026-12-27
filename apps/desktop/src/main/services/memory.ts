@@ -301,11 +301,24 @@ function budgetError(scope: MemoryScope, used: number): MemoryWriteResult {
   }
 }
 
+export interface MemoryWriteOptions {
+  /** 允许在上限之上临时浮动的倍率（默认 1 = 严格按上限；模型写入在软缓冲内先落盘再后台归纳）。 */
+  overflowFactor?: number
+}
+
 /** 新增（无 id）或按 id 更新一条记忆。 */
-export function writeMemory(input: MemoryInput, id?: string, scope: MemoryScope = GLOBAL_SCOPE): MemoryWriteResult {
+export function writeMemory(
+  input: MemoryInput,
+  id?: string,
+  scope: MemoryScope = GLOBAL_SCOPE,
+  options?: MemoryWriteOptions
+): MemoryWriteResult {
   if (scope.kind === 'role' && !isSafeId(scope.personaId))
     return { ok: false, code: 'notFound', error: '找不到这个角色的记忆' }
   const lim = memoryLimits(scope)
+  const factor = options?.overflowFactor && options.overflowFactor > 1 ? options.overflowFactor : 1
+  const maxEntries = Math.floor(lim.maxEntries * factor)
+  const budget = Math.floor(lim.budget * factor)
   const file = readMemoryFile(scope)
   const entries = file.entries
   const hit = id ? entries.find((e) => e.id === id) : undefined
@@ -345,12 +358,12 @@ export function writeMemory(input: MemoryInput, id?: string, scope: MemoryScope 
     const next = { ...hit, type, title, body }
     const used = memoryUsage(entries) - formatMemoryLine(hit).length + formatMemoryLine(next).length
     // 只拒「越改越超」：缩短 / 不变的更新即便总量仍超（旧数据）也放行，否则永远没法合并瘦身。
-    if (used > lim.budget && formatMemoryLine(next).length > formatMemoryLine(hit).length) return budgetError(scope, used)
+    if (used > budget && formatMemoryLine(next).length > formatMemoryLine(hit).length) return budgetError(scope, used)
     Object.assign(hit, { type, title, body, updatedAt: now })
     writeMemoryFile(scope, file)
     return { ok: true, entry: hit, created: false }
   }
-  if (entries.length >= lim.maxEntries)
+  if (entries.length >= maxEntries)
     return {
       ok: false,
       code: 'full',
@@ -358,7 +371,7 @@ export function writeMemory(input: MemoryInput, id?: string, scope: MemoryScope 
     }
   const entry: MemoryEntry = { id: newMemoryId(scope, entries), type, title, body, createdAt: now, updatedAt: now }
   const used = memoryUsage(entries) + formatMemoryLine(entry).length
-  if (used > lim.budget) return budgetError(scope, used)
+  if (used > budget) return budgetError(scope, used)
   entries.push(entry)
   writeMemoryFile(scope, file)
   return { ok: true, entry, created: true }

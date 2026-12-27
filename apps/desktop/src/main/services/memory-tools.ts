@@ -199,13 +199,15 @@ export async function memoryWriteTool(a: Record<string, unknown>, ctx: ToolConte
     ...(typeof a.title === 'string' ? { title: a.title } : {}),
     ...(typeof a.body === 'string' ? { body: a.body } : {})
   }
-  // 直调主进程 memory 服务（去重 + 上限在服务内校验）；撞上限时先自动归纳旧条目再写。
+  // 直调主进程 memory 服务（去重 + 上限在服务内校验）；撞上限时优先软缓冲落盘 + 后台归纳，超出硬缓冲时同步归纳。
   const w = await writeMemoryWithConsolidation(input, id, scope, ctx.memoryModel, ctx.signal)
   const r = w.result
   const c = w.consolidated
   const note = c
     ? `${scopeLabel(scope)}已写满，已自动归纳：${c.before.count} 条 / 索引 ${c.before.used} 字 → ${c.after.count} 条 / 索引 ${c.after.used} 字（归纳前的内容已备份到 ${c.backup}；变化会随下一条消息的【记忆更新】告知）。\n`
-    : ''
+    : w.scheduled
+      ? `${scopeLabel(scope)}已达上限，已先保存本条并在后台自动归纳整理旧条目（变化会随后续消息的【记忆更新】告知）。\n`
+      : ''
   if (!r.ok)
     return {
       content: `${note}${r.error}${w.failure ? `（自动归纳未成功：${w.failure}）` : ''}`,
