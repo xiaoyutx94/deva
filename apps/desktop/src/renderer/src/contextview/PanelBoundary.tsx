@@ -10,6 +10,7 @@
  */
 
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import './crash.css'
 
 interface Props {
   /** 面板名，用于显示「哪一块坏了」。 */

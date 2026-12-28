@@ -41,6 +41,7 @@ import { barsOf, type TimelineBar } from './vendor/timeline'
 import { foldMessages } from './vendor/tokens'
 import type { RequestLogItem } from '../../../shared/chat-protocol'
 import type { TokenCat } from './vendor/types'
+import './browser.css'
 
 interface Props {
   /** 七类 token（billedParts 的结果）。 */
