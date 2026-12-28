@@ -306,7 +306,9 @@ export const ConvMessage = memo(function ConvMessage({
   onOpenAutotask,
   isLastClear,
   onUndoClear,
-  onBranchFromClear
+  onBranchFromClear,
+  searchHit,
+  searchExpandProcess
 }: {
   msg: ChatMessage
   /** 成员交差的回复：标题行（「前端已完成：任务」）单独画、前面带成员的小头像（msg 里已去掉这一行）。 */
@@ -338,10 +340,16 @@ export const ConvMessage = memo(function ConvMessage({
   isLastClear?: boolean
   onUndoClear?: () => void
   onBranchFromClear?: () => void
+  searchHit?: boolean
+  searchExpandProcess?: boolean
 }): React.JSX.Element {
   const { t } = useI18n()
+  const searchClass = searchHit ? ' is-search-hit' : ''
   // 「工作过程」是否展开：进行中与结束后都默认收起；用户点开后在本次挂载内保持（跨过回合结束也不变）。
   const [processOpen, setProcessOpen] = useState(false)
+  useLayoutEffect(() => {
+    if (searchExpandProcess) setProcessOpen(true)
+  }, [searchExpandProcess])
   // 进行中消息高度只增不减：当前步骤区域随内容伸缩（5 个并行工具 → 1 行思考 → 1 个工具）、中间说明收进
   // 折叠条，都会让消息变矮，页面跟着上下拉扯。故把本轮出现过的最大高度记作最小高度，空出的地方留在消息
   // 底部。回合结束后用 0.25s 平滑收回到实际高度（直接释放的话，最终回复很短时会一下缩掉一大截）。
@@ -492,7 +500,7 @@ export const ConvMessage = memo(function ConvMessage({
   if (msg.role === 'user') {
     const text = msg.blocks.map((b) => (b.kind === 'text' ? b.text : '')).join('')
     return (
-      <div className="cf-msg is-user" data-turn={dataTurn}>
+      <div className={`cf-msg is-user${searchClass}`} data-turn={dataTurn}>
         <div className="cf-msg__body">
           {msg.attachments && msg.attachments.length > 0 && (
             <AttachmentList
@@ -580,7 +588,7 @@ export const ConvMessage = memo(function ConvMessage({
   if (report?.headline) replyParts.unshift(report.headline)
   const replyMarkdown = replyParts.join('\n\n')
   return (
-    <div className="cf-msg" data-turn={dataTurn}>
+    <div className={`cf-msg${searchClass}`} data-turn={dataTurn}>
       {taskSpeaker ? <TaskSpeakerFace persona={taskPersona} size={32} /> : <Avatar persona={owner} size={32} />}
       <div className="cf-msg__body">
         {!split && <div className="cf-msg__head">{name}</div>}

@@ -19,6 +19,8 @@ import {
 } from '../store/chat'
 import { hasUsableModel, useModels } from '../store/models'
 import { NEW_MEMBER_TOKENS } from '../../../shared/mention'
+import type { SearchTarget } from './useHistorySearch'
+import { useHistorySearchJump } from './useHistorySearchJump'
 import { useI18n } from '../i18n/i18n'
 import {
   avatarDataUri,
@@ -131,6 +133,8 @@ export function Conversation({
   onBranchFromClear,
   onDeleteTurns,
   onClearContext,
+  searchTarget,
+  onSearchTargetResolved,
   archived,
   onUnarchive,
   attention,
@@ -180,6 +184,9 @@ export function Conversation({
   onDeleteTurns: (turnIndices: number[]) => Promise<boolean>
   /** 全部清除：清空这段对话的全部上下文（含破坏性确认）。 */
   onClearContext: () => void
+  /** 从历史搜索跳入的目标轮；由组件内部负责分段渲染和短暂高亮。 */
+  searchTarget: SearchTarget | null
+  onSearchTargetResolved: (nonce: number, found: boolean) => void
   /** 当前对话已归档：标题栏显示「已归档」与「移回对话列表」。 */
   archived: boolean
   onUnarchive: () => void
@@ -616,6 +623,11 @@ export function Conversation({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [win, messages])
 
+  const searchFlash = useHistorySearchJump({
+    target: searchTarget, sessionId: currentSessionId, messages, streaming, scrollRef,
+    jumpToTurn, onResolved: onSearchTargetResolved
+  })
+
   // 监听用户滚动：据距底距离更新「是否贴底」，离已渲染内容的边缘不远时补一段。程序化滚到底同样触发，结果仍为贴底、幂等。
   const onScroll = (): void => {
     const el = scrollRef.current
@@ -760,6 +772,8 @@ export function Conversation({
         isLastClear={i === lastClearIdx}
         onUndoClear={onUndoClear}
         onBranchFromClear={onBranchFromClear}
+        searchHit={searchFlash?.messageId === m.id}
+        searchExpandProcess={searchFlash?.insert && searchFlash.messageId === m.id}
       />
     )
   }
