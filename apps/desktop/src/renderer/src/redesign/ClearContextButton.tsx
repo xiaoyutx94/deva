@@ -6,23 +6,27 @@
  * 回合进行中不可清空（此刻的模型视图正被 Agent 循环使用）。
  */
 import { useDialog } from '../components/DialogProvider'
-import { useChatActions, useChatState } from '../store/chat'
+import { useChatActions, useChatState, useChatStream } from '../store/chat'
 import { useI18n } from '../i18n/i18n'
+import { canStartNewContext } from './ClearNotice'
 
 export function ClearContextButton(): React.JSX.Element {
   const { t } = useI18n()
   const dialog = useDialog()
-  const { clearContextMarker } = useChatActions()
+  const { clearContext } = useChatActions()
   const { sessionStates, currentSessionId } = useChatState()
+  const { messages } = useChatStream()
   const busy = sessionStates[currentSessionId]?.streaming === true
+  const canStart = canStartNewContext(messages)
+  if (!canStart) return <></>
   const onClick = async (): Promise<void> => {
     const ok = await dialog.confirm({
       title: t('chat.panel.clearContext'),
       message: t('chat.panel.clearConfirm'),
-      confirmText: t('chat.panel.clearContext'),
+      confirmText: t('chat.panel.clearOk'),
       variant: 'danger'
     })
-    if (ok) void clearContextMarker()
+    if (ok) void clearContext()
   }
   return (
     <div className="cf-mp__clear">

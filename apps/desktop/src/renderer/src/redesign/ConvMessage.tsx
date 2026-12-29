@@ -15,7 +15,6 @@ import { isQuoteLine } from '../../../shared/quote'
 import { useI18n } from '../i18n/i18n'
 import {
   BlockView,
-  ClearNotice,
   CompactionNotice,
   DeliveryCards,
   LiveThinkingWindow,
@@ -25,6 +24,7 @@ import {
   groupBlocks,
   splitProcess
 } from '../features/chat/blocks'
+import { ClearNotice } from './ClearNotice'
 import { fill, Avatar } from './shell-common'
 import { TaskSpeakerFace, HandoffNotice } from './TaskBar'
 import { MessageCopyActions } from './MessageCopyActions'
@@ -307,6 +307,9 @@ export const ConvMessage = memo(function ConvMessage({
   isLastClear,
   onUndoClear,
   onBranchFromClear,
+  onArchiveClear,
+  onDeleteClear,
+  clearDisabled,
   searchHit,
   searchExpandProcess
 }: {
@@ -336,10 +339,15 @@ export const ConvMessage = memo(function ConvMessage({
   onMountReq: (key: string, path: string | null) => void
   onOpenProposal: (block: Extract<ChatBlock, { kind: 'agentcard' }>) => void
   onOpenAutotask: (taskId: string) => void
-  /** 本条是不是「最后一条清空标记」（只有它显示撤销 / 分支按钮）。 */
+  /** 本条是不是「最后一条清空标记」（只有它显示撤销 / 更多操作）。 */
   isLastClear?: boolean
   onUndoClear?: () => void
   onBranchFromClear?: () => void
+  onArchiveClear?: () => void
+  /** count = 清空前的消息条数（删除确认框与 toast 用）。 */
+  onDeleteClear?: (count: number) => void
+  /** 回合进行中：清空分隔线上的操作禁用。 */
+  clearDisabled?: boolean
   searchHit?: boolean
   searchExpandProcess?: boolean
 }): React.JSX.Element {
@@ -444,8 +452,11 @@ export const ConvMessage = memo(function ConvMessage({
         <ClearNotice
           count={only.count}
           showActions={isLastClear}
+          disabled={clearDisabled}
           onUndo={onUndoClear}
           onBranch={onBranchFromClear}
+          onArchive={onArchiveClear}
+          onDelete={onDeleteClear ? () => onDeleteClear(only.count) : undefined}
         />
       </div>
     )
