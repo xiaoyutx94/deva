@@ -34,6 +34,7 @@ import {
 import { RewindModal } from './RewindModal'
 import { fill, useStableCallback } from './shell-common'
 import { ContextMenu } from './ContextMenu'
+import { canStartNewContext } from './ClearNotice'
 import { type MemberEntry, MemberBar, type MemberWait, MemberAsks } from './MemberBar'
 import { TaskBar, TaskLogHead, MemberLogHead } from './TaskBar'
 import {
@@ -126,6 +127,10 @@ export function Conversation({
   onMountReq,
   onOpenProposal,
   onOpenAutotask,
+  onUndoClear,
+  onBranchFromClear,
+  onArchiveClear,
+  onDeleteClear,
   onDeleteTurns,
   onClearContext,
   archived,
@@ -169,6 +174,14 @@ export function Conversation({
   onOpenProposal: (block: Extract<ChatBlock, { kind: 'agentcard' }>) => void
   /** created 态定时任务名片「打开任务会话」。 */
   onOpenAutotask: (taskId: string) => void
+  /** 撤销最后一次清空（清空分隔线上的「撤销」）。省略则不画操作。 */
+  onUndoClear?: () => void
+  /** 从最后一次清空处分出新会话并切换过去。 */
+  onBranchFromClear?: () => void
+  /** 归档清空前的记录（另存为一条已归档的新对话并从当前对话移除）。 */
+  onArchiveClear?: () => void
+  /** 删除清空前的记录（永久删除，含二次确认）；count = 清空前的消息条数。 */
+  onDeleteClear?: (count: number) => void
   /** 按「轮」删除选中轮次（含破坏性确认）；返回是否已删（true=退出选择态并清空选择）。 */
   onDeleteTurns: (turnIndices: number[]) => Promise<boolean>
   /** 全部清除：清空这段对话的全部上下文（含破坏性确认）。 */
@@ -296,6 +309,7 @@ export function Conversation({
     selection: string
     quote: string
     canDelete: boolean
+    canClear: boolean
   } | null>(null)
   // 每条消息所属轮下标：与 groupTurns 同源（每遇 user +1），前言为 -1；供常态渲染在根节点标注 data-turn。
   const turnOf = useMemo(() => {
@@ -554,12 +568,22 @@ export function Conversation({
     const sel = window.getSelection()
     const selection = (sel?.toString() ?? '').trim()
     const canDelete = !streaming && messages.length > 0
-    if (!selection && !canDelete) return
+    // 「开启新对话」只在可用时列出：非流式，且上次清空后已产生新消息（空对话 / 刚清空还没发消息时不可用）。
+    const canClear = !streaming && canStartNewContext(messages)
+    if (!selection && !canDelete && !canClear) return
     e.preventDefault()
     const hit = (e.target as HTMLElement).closest('[data-turn]') as HTMLElement | null
     const n = hit ? Number(hit.dataset.turn) : NaN
     const turn = Number.isInteger(n) && n >= 0 ? n : null
-    setCtxMenu({ x: e.clientX, y: e.clientY, turn, selection, quote: selection ? quoteOf(sel) : '', canDelete })
+    setCtxMenu({
+      x: e.clientX,
+      y: e.clientY,
+      turn,
+      selection,
+      quote: selection ? quoteOf(sel) : '',
+      canDelete,
+      canClear
+    })
   }
   // 复制选中文字到系统剪贴板：优先走原生 clipboard 桥（sandbox 下最稳），失败回退 navigator.clipboard。
   const copySelection = (text: string): void => {
@@ -716,6 +740,15 @@ export function Conversation({
       .sort((a, b) => b.meta.name.length - a.meta.name.length)[0]
     return { headline, persona: who?.persona }
   }
+  /** 「最后一条清空标记」的下标：只有它显示操作（清空过多次时，旧的边界已失效）。 */
+  const lastClearIdx = ((): number => {
+    for (let k = messages.length - 1; k >= 0; k--) {
+      const b = messages[k].blocks
+      if (messages[k].role === 'assistant' && b.length === 1 && b[0]?.kind === 'cleared') return k
+    }
+    return -1
+  })()
+
   const renderMsg = (m: ChatMessage, i: number, turn?: number): React.JSX.Element => {
     const report = reportOf(i)
     // 成员交差：以该成员的身份画（头像 + 名字 + 结论原文）；认不出是哪位成员时退回带标题行的写法。
@@ -741,6 +774,12 @@ export function Conversation({
         onMountReq={onMountReq}
         onOpenProposal={onOpenProposal}
         onOpenAutotask={onOpenAutotask}
+        isLastClear={i === lastClearIdx}
+        onUndoClear={onUndoClear}
+        onBranchFromClear={onBranchFromClear}
+        onArchiveClear={onArchiveClear}
+        onDeleteClear={onDeleteClear}
+        clearDisabled={streaming}
       />
     )
   }
@@ -951,12 +990,15 @@ export function Conversation({
                     label: t('cf.selectToDelete'),
                     icon: <ListChecks size={14} />,
                     onClick: () => setSelecting(true)
-                  },
-                  // 全部清除：不必先进入选择态逐轮勾选。放在同一处右键菜单里，与「选择删除」相邻。
+                  }
+                ]
+              : []),
+            ...(ctxMenu.canClear
+              ? [
+                  // 开启新对话：插边界标记、不删消息（可撤销 / 从此处分支）。放在同一处右键菜单里，与「选择删除」相邻。
                   {
-                    label: t('cf.clearContext'),
+                    label: t('chat.panel.clearContext'),
                     icon: <Eraser size={14} />,
-                    danger: true,
                     onClick: onClearContext
                   }
                 ]

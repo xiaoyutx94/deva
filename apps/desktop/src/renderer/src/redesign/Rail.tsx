@@ -10,7 +10,6 @@ import {
   ArrowUpToLine,
   ChevronRight,
   Cog,
-  Eraser,
   Folder,
   FolderMinus,
   Globe,
@@ -225,10 +224,10 @@ export function Rail({
   onArchiveThread,
   onUnarchiveThread,
   onDeleteThread,
-  onClearThreadContext,
   onDeletePersona,
   onReorderPersonas,
   boundTasks,
+  archiveHint,
   collapsed,
   peek,
   onHover,
@@ -254,12 +253,12 @@ export function Rail({
   onArchiveThread: (id: string, title: string) => void
   onUnarchiveThread: (id: string) => void
   onDeleteThread: (id: string, title: string) => void
-  /** 全部清除：清空这条对话的全部上下文（对话本身留着，名字回到自动标题）。 */
-  onClearThreadContext: (id: string, title: string) => void
   onDeletePersona: (id: string, name: string) => void
   onReorderPersonas: (ids: string[]) => void
   /** 绑定在各主对话上的定时任务（主对话行上打闹钟徽标）。 */
   boundTasks: TaskRecord[]
+  /** 归档次数（右键归档 / 清空分隔线里归档都加一）；变化时在「新建对话」+ 右上角短暂亮归档角标。 */
+  archiveHint: number
   /** 会话列表已收起（列宽归零、列表藏在对话区下面）。 */
   collapsed: boolean
   /** 收起时浮出：整块浮在对话区上方。 */
@@ -283,8 +282,6 @@ export function Rail({
   const [filterOpen, setFilterOpen] = useState(false)
   // 已归档对话：从「新建对话」浮层底部进入，在列表这一栏里列出，顶部「←」返回。已归档的不进列表、搜索与筛选。
   const [archiveView, setArchiveView] = useState(false)
-  // 右键归档的次数：每归档一次加一，NewChatMenu 据此在 + 右上角短暂亮一枚归档角标，提示去这里找回。
-  const [archiveHint, setArchiveHint] = useState(0)
   // 各对话在内置浏览器里开着几个网页（对话行上打地球徽标）；整栏订阅一次，不让每行各自监听
   const browserState = useBrowserState()
   // 各主对话绑定的定时任务（对话行上打闹钟徽标，悬停列出任务名）
@@ -791,11 +788,6 @@ export function Rail({
                     onClick: () => onUnarchiveThread(menu.id)
                   },
                   {
-                    label: t('cf.clearContext'),
-                    icon: <Eraser size={14} />,
-                    onClick: () => onClearThreadContext(menu.id, menu.title)
-                  },
-                  {
                     label: t('cf.deleteChat'),
                     icon: <Trash2 size={14} />,
                     danger: true,
@@ -822,18 +814,7 @@ export function Rail({
                     // 反过来已归档的对话一开始新一轮就会移回列表（主进程 emitTurnStart），故「进行中」与「已归档」互斥。
                     disabled: sessionStates[menu.id]?.streaming === true,
                     title: sessionStates[menu.id]?.streaming ? t('cf.archiveBusy') : undefined,
-                    onClick: () => {
-                      setArchiveHint((n) => n + 1)
-                      onArchiveThread(menu.id, menu.title)
-                    }
-                  },
-                  {
-                    label: t('cf.clearContext'),
-                    icon: <Eraser size={14} />,
-                    // 进行中不清（同归档：改写正被 Agent 循环原地改写的 messages），灰显 + 悬停说明。
-                    disabled: sessionStates[menu.id]?.streaming === true,
-                    title: sessionStates[menu.id]?.streaming ? t('cf.clearContextBusy') : undefined,
-                    onClick: () => onClearThreadContext(menu.id, menu.title)
+                    onClick: () => onArchiveThread(menu.id, menu.title)
                   },
                   {
                     label: t('cf.deleteChat'),
